@@ -28,17 +28,21 @@ jobs:
         run: |
           git config core.symlinks false
           cmd /c rmdir /s /q .claude\skills
-          git checkout -- .claude/skills
+          cmd /c rmdir /s /q .agents\skills
+          git checkout -- .claude/skills .agents/skills
           if ((Get-Item .claude\skills\tdd).PSIsContainer) { throw "expected placeholder file" }
+          if ((Get-Item .agents\skills\tdd).PSIsContainer) { throw "expected placeholder file" }
 
       - name: sync-project-skills.ps1
         run: |
           git config --bool core.symlinks
           scripts\sync-project-skills.ps1
           $expected = @(Get-ChildItem skills, external -Recurse -Filter SKILL.md | ForEach-Object { $_.Directory.Name } | Sort-Object -Unique).Count
-          $actual = @(Get-ChildItem .claude\skills).Count
-          if ($actual -ne $expected) { throw "expected $expected links, got $actual" }
-          if (-not (Test-Path .claude\skills\tdd\SKILL.md)) { throw "link cannot reach SKILL.md" }
+          foreach ($d in '.claude\skills', '.agents\skills') {
+            $actual = @(Get-ChildItem $d).Count
+            if ($actual -ne $expected) { throw "${d}: expected $expected links, got $actual" }
+            if (-not (Test-Path "$d\tdd\SKILL.md")) { throw "${d}: link cannot reach SKILL.md" }
+          }
           $status = git status --porcelain
           if ($status) { $status; throw "git status not clean after sync" }
 
@@ -60,16 +64,27 @@ jobs:
           if (-not (Test-Path (Join-Path $t 'real-dir'))) { throw "real dir was removed" }
           if (-not (Test-Path (Join-Path $t 'tdd\SKILL.md'))) { throw "skill missing after cleanup" }
 
+      - name: install.ps1 -Agent (default dirs for Claude Code, Codex, Antigravity)
+        run: |
+          scripts\install.ps1 -Agent codex
+          if (-not (Test-Path (Join-Path $HOME '.agents\skills\tdd\SKILL.md'))) { throw "codex install failed" }
+          scripts\install.ps1
+          foreach ($d in '.claude\skills', '.agents\skills', '.gemini\config\skills') {
+            if (-not (Test-Path (Join-Path $HOME "$d\tdd\SKILL.md"))) { throw "default install missing $d" }
+          }
+
       - name: remove-external.ps1 / add-external.ps1 -Tag
         run: |
           scripts\remove-external.ps1 mattpocock-skills
           if (Test-Path external\mattpocock-skills\skills) { throw "remove failed" }
           if (Test-Path .claude\skills\tdd) { throw "link not removed" }
+          if (Test-Path .agents\skills\tdd) { throw "link not removed" }
           scripts\add-external.ps1 -Tag https://github.com/mattpocock/skills mattpocock-skills
           if ((git config -f .gitmodules submodule.external/mattpocock-skills.track) -ne 'tag') { throw "track not set to tag" }
           git -C external/mattpocock-skills describe --tags --exact-match
           if ($LASTEXITCODE -ne 0) { throw "not on a tag" }
           if (-not (Test-Path .claude\skills\tdd\SKILL.md)) { throw "link not recreated" }
+          if (-not (Test-Path .agents\skills\tdd\SKILL.md)) { throw "link not recreated" }
           git diff --cached --name-status
 
       - name: update-external.ps1

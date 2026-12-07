@@ -5,10 +5,25 @@
 - **自己建立的 skill** — 放在 `skills/`
 - **他人在 GitHub 上分享的 skill** — 以 git submodule 方式放在 `external/`，可隨時更新到最新版
 
+## 支援的 AI 工具
+
+所有 skill 都採用通用的 Agent Skills 格式（資料夾 + `SKILL.md`），可同時用於：
+
+| AI 工具 | 專案內（在本 repo 開啟時自動載入） | 全域安裝位置（`install.sh` 預設） | `--agent` 名稱 |
+|---|---|---|---|
+| Claude Code | `.claude/skills/` | `~/.claude/skills` | `claude` |
+| OpenAI Codex | `.agents/skills/` | `~/.agents/skills` | `codex` |
+| Google Antigravity | `.agents/skills/` | `~/.gemini/config/skills` | `antigravity` |
+
+> - Codex 舊版使用 `~/.codex/skills`（新版仍可讀取但已標示為 deprecated）。
+> - Antigravity 舊版（2.0 以前）的全域目錄是 `~/.gemini/antigravity/skills`、專案目錄是 `.agent/skills`；若使用舊版，可用 `scripts/install.sh ~/.gemini/antigravity/skills` 安裝到舊位置。
+
 ## 目錄結構
 
 ```
 zzSkill/
+├── .claude/skills/         # 指向所有 skill 的 symlink（Claude Code 用）
+├── .agents/skills/         # 指向所有 skill 的 symlink（Codex、Antigravity 用）
 ├── skills/                 # 自己的 skill（每個資料夾一個 skill，內含 SKILL.md）
 │   └── my-example-skill/
 │       └── SKILL.md
@@ -18,7 +33,8 @@ zzSkill/
 │   ├── add-external.sh     # 新增外部 skill submodule
 │   ├── update-external.sh  # 更新所有外部 skill 到最新
 │   ├── remove-external.sh  # 移除外部 skill submodule
-│   └── install.sh          # 安裝（symlink）所有 skill 到 ~/.claude/skills
+│   ├── sync-project-skills.sh  # 更新 .claude/skills 與 .agents/skills 的 symlink
+│   └── install.sh          # 安裝（symlink）所有 skill 到各 AI 工具的全域目錄
 └── .github/workflows/
     └── update-external-skills.yml  # 每週自動更新 submodule
 ```
@@ -50,6 +66,7 @@ if [ -d "$Z/.git" ]; then (cd "$Z" && scripts/install.sh "$HOME/.claude/skills" 
 | `scripts/update-external.sh --commit` | `scripts\update-external.ps1 -Commit` |
 | `scripts/remove-external.sh <名稱>` | `scripts\remove-external.ps1 <名稱>` |
 | `scripts/install.sh [目錄]` | `scripts\install.ps1 [目錄]` |
+| `scripts/install.sh --agent codex --agent antigravity` | `scripts\install.ps1 -Agent codex,antigravity` |
 | `scripts/sync-project-skills.sh` | `scripts\sync-project-skills.ps1` |
 
 若出現「無法載入，因為這個系統上已停用指令碼執行」，先執行一次：
@@ -58,7 +75,7 @@ if [ -d "$Z/.git" ]; then (cd "$Z" && scripts/install.sh "$HOME/.claude/skills" 
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-**建議設定（讓 `.claude/skills` 的 symlink 正常運作）：**
+**建議設定（讓 `.claude/skills`、`.agents/skills` 的 symlink 正常運作）：**
 
 1. 開啟 Windows「開發人員模式」（設定 → 系統 → 開發人員專用）
 2. Clone 時啟用 symlink：
@@ -148,22 +165,24 @@ scripts/remove-external.sh <名稱>
 git commit -m "Remove external skill: <名稱>"
 ```
 
-## 在 Claude Code 中使用
+## 在 Claude Code / Codex / Antigravity 中使用
 
-### 方式一：在本 repo 中開啟 Claude Code（本機或 claude.ai/code 雲端）
+### 方式一：在本 repo 中開啟（本機或 claude.ai/code 雲端）
 
-`.claude/skills/` 內有指向所有 skill 的 symlink，Claude Code 開啟本 repo 時會自動載入。
-`.claude/settings.json` 的 SessionStart hook 會自動執行 `git submodule update --init`，確保外部 skill 內容存在。
+`.claude/skills/`（Claude Code）與 `.agents/skills/`（Codex、Antigravity）內有指向所有 skill 的 symlink，在本 repo 開啟這些工具時會自動載入。
+Claude Code 的 `.claude/settings.json` SessionStart hook 會自動執行 `git submodule update --init`，確保外部 skill 內容存在；使用 Codex / Antigravity 時，請確認 clone 時有加 `--recurse-submodules`（或手動執行 `git submodule update --init --recursive`）。
 
 > Skill 在 session 啟動時載入，新增 skill 後需開新的 session 才會生效。
 
-新增/移除 skill 後執行 `scripts/sync-project-skills.sh` 更新 symlink（`add-external.sh`、`remove-external.sh`、`update-external.sh` 已會自動執行）。
+新增/移除 skill 後執行 `scripts/sync-project-skills.sh` 更新兩個目錄的 symlink（`add-external.sh`、`remove-external.sh`、`update-external.sh` 已會自動執行）。
 
 ### 方式二：安裝到全域，在任何專案都能使用
 
 ```bash
-scripts/install.sh                    # 預設安裝到 ~/.claude/skills
-scripts/install.sh <其他目錄>          # 例如專案內的 .claude/skills
+scripts/install.sh                                  # 安裝到所有支援的工具（Claude Code、Codex、Antigravity）
+scripts/install.sh --agent codex                    # 只安裝到 Codex（~/.agents/skills）
+scripts/install.sh --agent claude --agent antigravity  # 可重複指定多個
+scripts/install.sh <其他目錄>                        # 安裝到指定目錄，例如其他專案內的 .agents/skills
 ```
 
 會掃描 `skills/` 與 `external/` 下所有含 `SKILL.md` 的資料夾，以 symlink 連結到目標目錄。因為是 symlink，之後 `git pull` 或更新 submodule 後內容會自動同步。

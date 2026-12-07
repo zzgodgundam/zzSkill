@@ -46,7 +46,7 @@ Invoke-Git submodule summary -- external
 
 if ($Commit) {
     Invoke-Git add external
-    if ((Get-GitOutput config --bool core.symlinks) -eq 'true') { Invoke-Git add -A -- .claude/skills }
+    if ((Get-GitOutput config --bool core.symlinks) -eq 'true') { Invoke-Git add -A -- .claude/skills .agents/skills }
     Invoke-Git commit -m 'Update external skills to latest'
     Write-Host '已 commit，請執行 git push。'
 } else {

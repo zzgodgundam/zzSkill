@@ -38,7 +38,7 @@ if ($Tag) {
 
 Invoke-Git add .gitmodules $path
 & (Join-Path $PSScriptRoot 'sync-project-skills.ps1')
-if ((Get-GitOutput config --bool core.symlinks) -eq 'true') { Invoke-Git add -A -- .claude/skills }
+if ((Get-GitOutput config --bool core.symlinks) -eq 'true') { Invoke-Git add -A -- .claude/skills .agents/skills }
 
 Write-Host "已新增 $path (追蹤: $desc)，變更已加入暫存區"
 Write-Host "請執行: git commit -m `"Add external skill: $Name`""

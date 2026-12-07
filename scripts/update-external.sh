@@ -44,9 +44,9 @@ echo "以下 submodule 有更新:"
 git submodule summary -- external
 
 if [[ "${1:-}" == "--commit" ]]; then
-  git add external .claude/skills
+  git add external .claude/skills .agents/skills
   git commit -m "Update external skills to latest"
   echo "已 commit，請執行 git push。"
 else
-  echo "確認無誤後執行: git add external .claude/skills && git commit -m \"Update external skills\""
+  echo "確認無誤後執行: git add external .claude/skills .agents/skills && git commit -m \"Update external skills\""
 fi
